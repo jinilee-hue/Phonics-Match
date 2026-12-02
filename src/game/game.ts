@@ -354,7 +354,7 @@ export class Game {
     sfx('tap'); this.listenAbort = true; stopSpeech();
     this.jumpGate.open();
   }
-  /** "넘어가고 싶으면 점프 버튼을 눌러!" — the white glove taps the jump button twice (it hops each time) while the tutor says it */
+  /** "어려우면 점프 버튼을 눌러서 넘어가도 돼!" — the white glove taps the jump button twice (it hops each time) while the tutor says it */
   private async jumpGuide() {
     const btn = this.card.querySelector('.sc-skip') as HTMLElement | null;
     if (!btn) return;
