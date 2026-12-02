@@ -291,8 +291,8 @@
 "k:goodtry": [
 "k_goodtry.mp3",
 0.0,
-1.725,
-1.728
+1.605,
+2.4
 ],
 "k:combo": [
 "k_combo.mp3",
@@ -1022,7 +1022,7 @@
 "great4": "딩동댕!",
 "bonus": "보너스 코인!",
 "almost": "아까워! 다시 들어 봐.",
-"goodtry": "좋아, 잘했어!",
+"goodtry": "괜찮아, 다음엔 잘할 수 있어!",
 "combo": "콤보!",
 "amazing": "대단해!",
 "hint": "여기 봐!",
@@ -1049,7 +1049,7 @@
 "k_combo.mp3": "d0a448fa",
 "k_fail.mp3": "cdff20c6",
 "k_go.mp3": "1b1b6933",
-"k_goodtry.mp3": "e45e9312",
+"k_goodtry.mp3": "6ba5d725",
 "k_great1.mp3": "47555a30",
 "k_great2.mp3": "48a69068",
 "k_great3.mp3": "e328d291",

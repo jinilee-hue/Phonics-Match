@@ -108,7 +108,7 @@ TUTOR_KO = {
     'great4': '딩동댕!',
     'bonus': '보너스 코인!',
     'almost': '아까워! 다시 들어 봐.',
-    'goodtry': '좋아, 잘했어!',
+    'goodtry': '괜찮아, 다음엔 잘할 수 있어!',   # (user 2026-12-02: a miss's consolation, not praise)
     'combo': '콤보!',
     'amazing': '대단해!',
     'hint': '여기 봐!',

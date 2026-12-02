@@ -3,9 +3,9 @@
 import { ALTS, ANIMALS, animalTurn, levelOf, rivalsOf, splitWord, theme, unitStart, useLevelAnimals, type Level } from '../data/animals';
 /** level 1 of any theme cleared once: no first-time teaching any more */
 const played1 = () => Object.keys(save.best).some((k) => k === '1' || k.endsWith(':1'));
-import { sfx } from '../core/audio';
+import { clipDur, sfx } from '../core/audio';
 import { Listener, type Heard } from '../core/listen';
-import { say, stopSpeech, onLineTimes, wait } from '../core/speech';
+import { say, stopSpeech, onLineTimes, wait, type Part } from '../core/speech';
 import { addCoins, commit, save } from '../core/store';
 import { Board, BW, BH, FIELD_X, FIELD_Y, animalSrc } from './board';
 import { Grid, seeded } from './grid';
@@ -25,6 +25,24 @@ function gate(): Gate {
   let res = () => {};
   const g: Gate = { done: false, p: new Promise<void>((r) => { res = r; }), open: () => { g.done = true; res(); } };
   return g;
+}
+
+/** When the tutor praises (user 2026-12-02: "게임 중간에 독려를 너무 많이 하는것도 학습에 방해가 되는거 같아" — one rule for every
+ *  phonics game): a praise line only on the level's first success and on every 3rd success in a row (a miss starts the
+ *  count again); the level's end keeps its own ("Hooray! Mission complete!"). Success = a say turn passed; miss = a say
+ *  turn over without the word (two wrong tries, quiet twice, the jump button); no microphone / can't judge = neither.
+ *  Every other success keeps its sounds, the chant, the coins and the pictures — only the praise line is left out. */
+class Praise {
+  private oks = 0;      // passes in this level
+  private streak = 0;   // passes in a row (back to 0 after a miss or a praised 3rd)
+  private reads = 0;    // matches read in this level
+  reset() { this.oks = 0; this.streak = 0; this.reads = 0; }
+  /** a say turn passed: true = this success gets "Great job! Bonus coins!" */
+  ok() { this.oks++; if (++this.streak >= 3) { this.streak = 0; return true; } return this.oks === 1; }
+  miss() { this.streak = 0; }
+  /** a match the tutor reads: its cheer ("Wow!", before the chant) only on the level's first match and when a pass now
+   *  would be the 3rd in a row — the turn's result isn't known yet when it's said */
+  match() { return this.reads++ === 0 || this.streak === 2; }
 }
 
 export interface GameHooks {
@@ -52,6 +70,7 @@ export class Game {
   private jumpTold = false;
   /** failed tries in a row at one level (theme:level) */
   private fails = { key: '', n: 0 };
+  private praise = new Praise();
   private card = $('#sayCard');
   rnd: () => number = Math.random;
 
@@ -75,7 +94,7 @@ export class Game {
     this.stopAll();                 // (bumps seq itself: take this level's number after it)
     const s = ++this.seq;
     useLevelAnimals(n);             // this level's animal per letter (a slot with several takes them in turn)
-    this.n = n; this.lv = levelOf(n); this.moves = this.lv.moves; this.earned = 0; this.hints = 0; this.jumpTold = false;
+    this.n = n; this.lv = levelOf(n); this.moves = this.lv.moves; this.earned = 0; this.hints = 0; this.jumpTold = false; this.praise.reset();
     this.goals = this.lv.goals.map(([k, need]) => ({ k, need, got: 0 }));
     this.hud.level(n); this.hud.moves(this.moves); this.hud.goals(this.goals); this.hud.progress(0);
     this.grid.kinds = ANIMALS.length;                                   // 4 on a unit's levels 1-2, then 5
@@ -134,7 +153,7 @@ export class Game {
     let reading: Promise<boolean> | null = null;
     let focus = -1;
     await this.cascade(s, (k, wave) => {
-      if (focus < 0) { focus = k; reading = this.read(k, wave); }
+      if (focus < 0) { focus = k; reading = this.read(k, wave, s); }
     });
     if (!this.alive(s)) return;
     if (reading) await reading;
@@ -247,13 +266,17 @@ export class Game {
   }
   private beat() { const l = this.card.querySelector('.sc-l') as HTMLElement; l.classList.remove('beat'); void l.offsetWidth; l.classList.add('beat'); }
 
-  /** the tutor reads the popped animal: "와우! /p/ /p/ pig!" */
-  private async read(k: number, wave: number) {
+  /** the tutor reads the popped animal: "와우! /p/ /p/ pig!" — the "와우!" only when Praise allows it */
+  private async read(k: number, wave: number, s: number) {
     const a = ANIMALS[k];
     this.showCard(k);
     this.tutor.act('bounce');
     const react = wave >= 2 ? 't:amazing' : pick(['t:wow', 't:nice', 't:wow']);
-    return say([react, 0.25, `s:${a.letter}`, 0.32, `s:${a.letter}`, 0.4, `w:${a.word}`]);
+    const chant: Part[] = [0.25, `s:${a.letter}`, 0.32, `s:${a.letter}`, 0.4, `w:${a.word}`];
+    if (this.praise.match()) return say([react, ...chant]);
+    // no cheer: the tutor stays quiet (smiling) for its length, so the chant still starts when it did (not over the pops)
+    await wait((clipDur(react) + 0.07) * 1000);
+    return this.alive(s) && this.state === 'busy' ? say(chant) : false;
   }
 
   /** "따라 해 봐!" → listen → bonus coins. The child says it or taps the card's skip button (user: "단어 말 안해도 그냥 넘어갈때가 있는지 확인해 그리고 말하기 버튼 스킵할수 있게 하는게 나은지도 확인해" → "수정해"):
@@ -268,7 +291,7 @@ export class Game {
     this.card.classList.add('can-skip');
     const teach = this.n === 1 && !played1() && !this.taught;
     this.taught = true;
-    let misses = 0, quiet = 0;
+    let misses = 0, quiet = 0, passed = false;
     try {
       for (let round = 0; round < 6; round++) {
         await this.sayTurn([round === 0 && teach ? 't:howto2' : 't:sayit']);
@@ -292,7 +315,7 @@ export class Game {
         this.card.classList.remove('listen', 'think');
         this.hooks.log?.(`heard ${a.word}: ${r} ${this.listener.lastHeard ?? ''}${this.listener.ignored.length ? ` · ignored: ${this.listener.ignored.join(' | ')}` : ''}`);
         if (!this.alive(s) || r === 'aborted' || r === 'nomic') break;
-        if (r === 'ok') { this.card.classList.remove('can-skip'); await this.bonus(s); break; }
+        if (r === 'ok') { passed = true; this.card.classList.remove('can-skip'); await this.bonus(s, this.praise.ok()); break; }
         if (r === 'miss') {
           this.tutor.act('nod');
           if (++misses >= 2) { await this.sayTurn(['t:goodtry']); break; }
@@ -307,6 +330,8 @@ export class Game {
         }
         if (!this.alive(s) || this.listenAbort) break;
       }
+      // a miss for Praise: two wrong tries, quiet twice or the jump button (no microphone, leaving the game: neither)
+      if (!passed && this.alive(s) && (misses >= 2 || quiet >= 2 || jump.done)) this.praise.miss();
     } finally {
       // always: the jump button off, the mic closed and the music back (even with a reading still hanging), the card away
       this.card.classList.remove('can-skip', 'listen', 'think');
@@ -357,14 +382,15 @@ export class Game {
     } finally { clearTimeout(t1); clearTimeout(t2); h.remove(); btn.classList.remove('poke'); }
   }
 
-  private async bonus(s: number) {
+  /** a pass: the ✓, +10 and the coins every time; "Great job! Bonus coins!" only when Praise allows it (`praised`) */
+  private async bonus(s: number, praised: boolean) {
     const c = this.card;
     c.classList.add('ok');
     sfx('success');
     this.tutor.act('cheer');
     const b = boxIn(this.fx.stage, c);
     this.fx.text(`+${BONUS}`, b.cx, b.y + 20, true);
-    void say([pick(['t:great1', 't:great2', 't:great3', 't:great4']), 0.15, 't:bonus']);
+    if (praised) void say([pick(['t:great1', 't:great2', 't:great3', 't:great4']), 0.15, 't:bonus']);
     this.earned += BONUS;
     await this.fx.coins(BONUS, b.cx, b.cy, this.hud.coinTarget(), coinSrc(), () => { addCoins(1); this.hud.coins(save.coins, true); sfx('coin'); });
     if (!this.alive(s)) return;
