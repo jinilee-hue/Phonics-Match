@@ -2,7 +2,9 @@
 const KEY = 'pm-save-v1';
 export interface Save { coins: number; level: number; best: Record<string, number>; owned: string[]; worn: Record<string, string>;
   /** the board theme last picked + the other themes' levels (`level` / `best['n']` stay the animals', `best['objects:n']` …) */
-  theme?: string; levels?: Record<string, number> }
+  theme?: string; levels?: Record<string, number>;
+  /** the per-unit links (?unit=N, Constella): the next level of each '<theme>:<unit>' link */
+  unitAt?: Record<string, number> }
 const fresh = (): Save => ({ coins: 0, level: 1, best: {}, owned: ['gradcap'], worn: { head: 'gradcap' } });
 
 export const save: Save = (() => {

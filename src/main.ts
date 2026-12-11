@@ -15,7 +15,7 @@ import { Title } from './ui/title';
 import { titleControls } from './ui/corner';
 import { Demo } from './ui/demo';
 import { Tutor } from './ui/tutor';
-import { allOf, setTheme, theme, THEME_IDS, type Theme } from './data/animals';
+import { allOf, setTheme, theme, THEME_IDS, unitLevels, type Theme } from './data/animals';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const params = new URLSearchParams(location.search);
@@ -167,7 +167,18 @@ async function boot() {
   // orange ring moves, the picture pops) and the green Play starts it at its own level. As the card opens the tutor says
   // "동물, 사물, 과일 중에 하나를 골라 봐!" and each picture hops as its name is said; the first pick → "플레이 버튼을 눌러 봐!"
   // and Play pulses. The title's quiet demo waits while the card is up.
-  const levelFor = (t: Theme) => (t === 'animals' ? save.level : save.levels?.[t] ?? 1);
+  const savedLevel = (t: Theme) => (t === 'animals' ? save.level : save.levels?.[t] ?? 1);
+  // per-unit links for Constella (user: "Phonics Match는 유닛 단위면 유닛2까지 만들어서 등록해줘"; ?unit=1 | 2, like the lesson
+  // games' ?lesson=N): start inside that unit — where this link left off, or the saved level when it lies in the unit, else
+  // the unit's first level; after its last level Next goes on to the next unit as usual. Fruit has no unit boards: unchanged.
+  const unitQ = Math.round(Number(params.get('unit')) || 0);
+  const levelFor = (t: Theme) => {
+    const span = unitQ ? unitLevels(t, unitQ) : null;
+    if (!span) return savedLevel(t);
+    const inUnit = (n?: number) => n != null && n >= span[0] && n <= span[1];
+    const at = save.unitAt?.[`${t}:${unitQ}`];
+    return inUnit(at) ? at! : inUnit(savedLevel(t)) ? savedLevel(t) : span[0];
+  };
   let picked: Theme = 'animals', toldPlay = false;   // the card always opens on Animals (user: "동물이 처음 디폴트로 하고 과일을 가운데로 옮겨주고 플레이 버튼 앞에 세모는 모서리가 둥근 세모로 바꿔")
   const themeRow = $('#themes .th-row'), themeGo = $('#themes .th-go');
   const markPicked = () => document.querySelectorAll<HTMLElement>('#themes .th-btn').forEach((b) => b.classList.toggle('on', b.dataset.theme === picked));
@@ -257,6 +268,7 @@ async function boot() {
     r.querySelector('.rs-n')!.textContent = `+${coins}`;
     openCard('#result');
     if (!win) return;
+    if (unitQ && unitLevels(theme, unitQ)) { save.unitAt = { ...save.unitAt, [`${theme}:${unitQ}`]: game.n + 1 }; commit(); }
     for (let i = 0; i < stars; i++) {
       await wait(330);
       r.querySelectorAll('.rs-stars i')[i].classList.add('on'); sfx('star', i);

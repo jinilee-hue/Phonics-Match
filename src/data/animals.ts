@@ -108,6 +108,11 @@ export function unitStart(n: number) {
   const span = UNITS.length * PER_UNIT;
   return n > span ? span + 1 : Math.floor((Math.max(1, Math.round(n)) - 1) / PER_UNIT) * PER_UNIT + 1;
 }
+/** the levels of textbook unit `unit` in theme t ([first, last]), or null when t has no board for it (fruit: one board) */
+export function unitLevels(t: Theme, unit: number): [number, number] | null {
+  const k = THEMES[t].units.findIndex((u) => u.unit === unit);
+  return k < 0 || t === 'fruit' ? null : [k * PER_UNIT + 1, (k + 1) * PER_UNIT];
+}
 /** switch the board set (the title's theme card) */
 export function setTheme(t: Theme) {
   theme = t; LETTERS = THEMES[t].letters;

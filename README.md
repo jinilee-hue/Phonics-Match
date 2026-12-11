@@ -4,6 +4,7 @@ FPR K 낱말로 하는 파닉스 매치3 게임. 같은 그림 3개를 맞추면
 
 - 플레이: https://jinilee-hue.github.io/Phonics-Match/
 - 3D 튜터로 보기: https://jinilee-hue.github.io/Phonics-Match/?tutor=3d
+- 유닛별 시작 링크(콘스텔라 G-Learning 등록용): `?unit=1` · `?unit=2` — 아래 「유닛 링크」
 
 ## 개발
 
@@ -11,7 +12,7 @@ FPR K 낱말로 하는 파닉스 매치3 게임. 같은 그림 3개를 맞추면
 - 빌드: `npm run build` (`tsc --noEmit && vite build`, `base: './'`). `npm run preview`는 포트 5198이라 3D 서버와 겹쳐요.
 - 3D 튜터를 고친 뒤 배포하려면 `sh tools/sync_t3d.sh`로 `public/t3d`에 복사하고 커밋해요.
 - `main` 브랜치에 푸시하면 GitHub Actions가 빌드해서 GitHub Pages에 올려요 (`.github/workflows/deploy.yml`, Node 22).
-- 주소 옵션(QA용): `?fake`(마이크 대신 `__pm.fakeMic.queue`의 답) · `?seed=N` · `?log`(콘솔 `[pm]` 로그) · `?level=N` · `?play`(타이틀 건너뛰기) · `?theme=animals|objects|fruit` · `?tutor=3d` · `?t3d=<url>` · `?debug`(phonics-api 시도를 화면에 표시). 테스트 훅은 `window.__pm`.
+- 주소 옵션(QA용): `?fake`(마이크 대신 `__pm.fakeMic.queue`의 답) · `?seed=N` · `?log`(콘솔 `[pm]` 로그) · `?level=N` · `?unit=N`(유닛 링크) · `?play`(타이틀 건너뛰기) · `?theme=animals|objects|fruit` · `?tutor=3d` · `?t3d=<url>` · `?debug`(phonics-api 시도를 화면에 표시). 테스트 훅은 `window.__pm`.
 
 ## 게임 규칙
 
@@ -47,6 +48,15 @@ FPR K 낱말로 하는 파닉스 매치3 게임. 같은 그림 3개를 맞추면
 - 고정 레벨 뒤: 한 레벨에 한 보드씩 돌며 미션을 만들어요(2~3글자, 글자당 6개에서 최대 14개, 이동 22→최소 16).
 - x는 fox의 끝소리예요. 판의 그림은 그림카드가 아니라 게임 그림(3D 클레이) 그대로예요.
 - 단어를 바꾸면 `python3 tools/check_fprk.py`로 모두 FPR K 단어인지 확인해요(아니면 exit 1).
+
+## 유닛 링크 (`?unit=N`)
+
+레슨 게임의 `?lesson=N`과 같은 방식이에요(phonics-kit 「공통 규칙: 레벨」). 테마 카드에서 Animals · Things를 고르면 그 유닛 보드에서 시작해요.
+
+- 시작 레벨: 이 링크로 그 유닛에서 하던 레벨(`save.unitAt['<테마>:<유닛>']`, 클리어할 때마다 다음 레벨로 저장) → 저장된 진도(`level` / `levels`)가 그 유닛 안이면 그 레벨 → 아니면 유닛 첫 레벨(Unit 1 = 1, Unit 2 = 7).
+- 유닛 마지막 레벨을 깨면 Next로 다음 유닛에 이어서 가요(원래 진행 그대로). 두 번 실패해도 유닛 첫 레벨 밑으로는 안 내려가요.
+- Fruit는 유닛 보드가 없어서 링크와 상관없이 원래 레벨로 시작해요. `?level=N`이 있으면 그쪽이 먼저예요.
+- 콘스텔라 등록: `G-Learning · Phonics Match · Unit N`, 용도 G-Learning, 단원 전체 매핑(FP K Unit 1 · 2). 표: `../공통자료/게임_레슨별_링크.csv`.
 
 ## 코인과 튜터 꾸미기
 
